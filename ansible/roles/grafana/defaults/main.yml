@@ -1,0 +1,15 @@
+---
+# Public repo cloned onto the box to deploy from (https = no auth needed).
+grafana_repo: https://github.com/gsej/hosted-grafana.git
+grafana_version: master
+
+# Code (git clone) vs secret (.env) — kept separate.
+grafana_dir: /opt/hosted-grafana
+grafana_data_dir: /opt/hosted-grafana-data
+
+# The standalone deployment compose (committed in the repo).
+grafana_compose_file: docker-compose.yml
+
+# Source of the secret .env on the CONTROL machine: ansible/secrets/.env
+# (gitignored — copy env.sample there and fill it in).
+grafana_env_src: "{{ playbook_dir }}/secrets/.env"

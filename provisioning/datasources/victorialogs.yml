@@ -1,0 +1,16 @@
+# The VictoriaLogs log store on .251 (../hosted-victorialogs), where hosted-caddy's
+# access log goes. $VICTORIALOGS_* come from .env.
+apiVersion: 1
+
+datasources:
+  - name: VictoriaLogs
+    uid: victorialogs
+    type: victoriametrics-logs-datasource
+    access: proxy
+    url: http://192.168.1.251:9428
+    isDefault: true
+    editable: false
+    basicAuth: true
+    basicAuthUser: $VICTORIALOGS_USERNAME
+    secureJsonData:
+      basicAuthPassword: $VICTORIALOGS_PASSWORD
