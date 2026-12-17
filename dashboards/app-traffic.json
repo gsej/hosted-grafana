@@ -242,6 +242,167 @@
           "sort": "desc"
         }
       }
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Stalls",
+      "description": "Stall bursts per app in the selected time range. A stall burst: within one second, on one connection, at least 2 different requests each arrive 3 or more times. That happens when the app's requests were held up (phone couldn't reach Caddy) and then arrive all at once. Same rule as ../hosted-victorialogs/scripts/app-stalls.sh, which also shows how long the app was idle before.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "source:=caddy-access request.host:in($app) | extract \"<app>.gsej.co.uk\" from request.host | stats by (_time:1s, app, request.remote_port, request.uri) count() n | filter n:>=3 | stats by (_time, app, request.remote_port) count() uris | filter uris:>=2 | stats by (app) count() stalls",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Stall bursts",
+      "description": "One row per stall burst, newest first. Client is the IP address (192.168.1.x means from home via local DNS); Connection is the client port; Requests is how many different requests were repeated and Copies how many arrived in all. A stall burst: within one second, on one connection, at least 2 different requests each arrive 3 or more times. That happens when the app's requests were held up (phone couldn't reach Caddy) and then arrive all at once. Same rule as ../hosted-victorialogs/scripts/app-stalls.sh, which also shows how long the app was idle before.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 16,
+        "x": 8,
+        "y": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "source:=caddy-access request.host:in($app) | extract \"<app>.gsej.co.uk\" from request.host | stats by (_time:1s, app, request.remote_ip, request.remote_port, request.uri) count() n | filter n:>=3 | stats by (_time, app, request.remote_ip, request.remote_port) count() uris, sum(n) copies | filter uris:>=2",
+          "maxLines": 1000
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "uris",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "copies",
+                "destinationType": "number"
+              }
+            ],
+            "fields": {}
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "app": 1,
+              "request.remote_ip": 2,
+              "request.remote_port": 3,
+              "uris": 4,
+              "copies": 5
+            },
+            "renameByName": {
+              "app": "App",
+              "request.remote_ip": "Client",
+              "request.remote_port": "Connection",
+              "uris": "Requests",
+              "copies": "Copies"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
     }
   ],
   "templating": {

@@ -35,6 +35,15 @@ hostnames, so scanners and bots are included.
 | Total requests | Requests per app in the whole range |
 | Errors (4xx and 5xx) | Responses with status 400 or above, per app and status code |
 | Response time (p95) | 95th percentile of Caddy's `duration` (time to answer), per app |
+| Stalls | Stall bursts per app in the whole range |
+| Stall bursts | One row per stall burst: time, app, client IP, connection (client port), requests repeated, copies |
+
+A stall burst is when, within one second on one connection, at least 2 different
+requests each arrive 3 or more times: the app's requests were held up and then
+arrived all at once. It's the same rule as `../hosted-victorialogs/scripts/app-stalls.sh`,
+which also shows how long the app was idle before (Grafana can't). There's no stalls
+graph over time: range queries group by the time step before counting, which breaks
+the one-second rule and flags ordinary use.
 
 The queries are [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/)
 over `source:=caddy-access`, the same as `../hosted-victorialogs/scripts/`.
