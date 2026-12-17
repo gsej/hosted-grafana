@@ -1,26 +1,17 @@
 ---
-# --- Pre-flight: deploy secrets must exist on the control machine -----------
-# The file is gitignored; a missing one would otherwise fail later with a
-# cryptic "copy: could not find src". Check up front with a clear message.
-- name: Check the deploy secret files exist (control machine)
-  ansible.builtin.stat:
-    path: "{{ item }}"
-  loop:
-    - "{{ grafana_env_src }}"
-  delegate_to: localhost
-  register: grafana_secret_stat
-
-- name: Fail with guidance if a secret file is missing
+# --- Pre-flight: the passwords must have been passed in ---------------------
+# deploy.sh reads them from KeePassXC and exports them. Running the playbook
+# directly without them would otherwise deliver empty ones.
+- name: Check the passwords are set (run via ../deploy.sh)
   ansible.builtin.assert:
-    that: item.stat.exists
+    that: lookup('env', item) | length > 0
     fail_msg: >-
-      Missing secret file: {{ item.item }}. Copy the matching sample in
-      ansible/secrets/ (env.sample -> .env) and fill in the real values
-      from your password manager.
+      {{ item }} is not set. Deploy with ../deploy.sh, which reads it from
+      KeePassXC. See "Secrets" in README.md.
     quiet: true
-  loop: "{{ grafana_secret_stat.results }}"
-  loop_control:
-    label: "{{ item.item }}"
+  loop:
+    - GRAFANA_ADMIN_PASSWORD
+    - VICTORIALOGS_PASSWORD
 
 # --- Docker install (official apt repo) -------------------------------------
 
@@ -92,12 +83,17 @@
     state: directory
     mode: "0755"
 
-- name: Deliver the secrets (.env)
+- name: Deliver the logins (.env)
   ansible.builtin.copy:
-    src: "{{ grafana_env_src }}"
+    content: |
+      GF_SECURITY_ADMIN_USER={{ grafana_admin_user }}
+      GF_SECURITY_ADMIN_PASSWORD={{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}
+      VICTORIALOGS_USERNAME={{ grafana_victorialogs_username }}
+      VICTORIALOGS_PASSWORD={{ lookup('env', 'VICTORIALOGS_PASSWORD') }}
     dest: "{{ grafana_data_dir }}/.env"
     mode: "0600"
   register: grafana_env
+  no_log: true   # keep the passwords out of the output
 
 # --- Deploy -----------------------------------------------------------------
 
@@ -141,14 +137,14 @@
     url: "http://localhost:3000/api/dashboards/uid/app-traffic"
     status_code: 401
 
-# Signs in with the admin login from .env and asks the data source to test its
+# Signs in with the admin login and asks the data source to test its
 # connection, which proves the plugin is installed, VictoriaLogs is reachable
 # and its login is right.
 - name: Check the VictoriaLogs data source works
   ansible.builtin.uri:
     url: "http://localhost:3000/api/datasources/uid/victorialogs/health"
-    url_username: "{{ lookup('ansible.builtin.ini', 'GF_SECURITY_ADMIN_USER', type='properties', file=grafana_env_src) }}"
-    url_password: "{{ lookup('ansible.builtin.ini', 'GF_SECURITY_ADMIN_PASSWORD', type='properties', file=grafana_env_src) }}"
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"
     force_basic_auth: true
     status_code: 200
   no_log: true

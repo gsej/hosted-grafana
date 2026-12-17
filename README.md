@@ -18,7 +18,7 @@ VictoriaLogs (`../hosted-victorialogs`).
 | Path | What |
 |---|---|
 | `infra/` | Terraform (bpg/proxmox, `m900` workspace): the LXC |
-| `ansible/` | Installs Docker, clones this repo, delivers `.env`, starts Grafana, restarts it when the repo changed, then checks it's healthy, refuses anonymous requests and its data source works |
+| `ansible/` | Installs Docker, clones this repo, writes `.env`, starts Grafana, restarts it when the repo changed, then checks it's healthy, refuses anonymous requests and its data source works |
 | `docker-compose.yml` | The Grafana container (pinned image and plugin, port `3000`) |
 | `provisioning/` | The VictoriaLogs data source, and where to load dashboards from. Read at startup |
 | `dashboards/` | The dashboards, as JSON. Reloaded within 30 seconds of a change |
@@ -58,21 +58,42 @@ Grafana's database instead.
 
 ## Secrets
 
-| Secret | Where | Used by |
-|---|---|---|
-| Deploy key | `ansible/secrets/deploy_key` (gitignored; `.pub` is committed) | Terraform (injects the public key), Ansible |
-| Grafana admin login, VictoriaLogs login | `ansible/secrets/.env` (gitignored; copy `env.sample`) | Grafana, and the playbook's last check |
-| `TF_VAR_proxmox_m900_password` | `~/.config/homelab/secrets.env` | `infra/` |
+No secrets are stored in this repo or as files on the control machine. The scripts
+read them from **KeePassXC** through Secret Service (`secret-tool`), and the SSH deploy
+key comes from KeePassXC's SSH agent. KeePassXC must be unlocked. Setting KeePassXC up
+is covered in the `osinstall` repo: `linux/arch/common/keepassxc.md`.
 
-The master copy of each is in Dashlane. The admin password in `.env` is only
-used when Grafana's database is first created; to change it later, see
-`env.sample`.
+| KeePassXC entry (`homelab` group) | What | Used by |
+|---|---|---|
+| `hosted-grafana.admin.password` | Grafana admin password (user `admin`, `grafana_admin_user`) | `deploy.sh` → `.env` on the box; the playbook's last check signs in with it |
+| `hosted-victorialogs.logs.password` | VictoriaLogs basic-auth password (user `logs`), owned by `../hosted-victorialogs` | `deploy.sh` → `.env` → the data source |
+| `hosted-grafana.deploy-key` | SSH deploy private key, as an attachment loaded into the agent. The public half is committed as `ansible/secrets/deploy_key.pub`. | Ansible (SSH); Terraform injects the public key |
+| `proxmox-m900.root.password` | Proxmox `root@pam` password | `infra/plan-m900.sh`, `infra/apply-m900.sh` |
+
+To add a Secret Service entry on a new machine (it prompts for the value, input hidden):
+
+```bash
+secret-tool store --label=hosted-grafana.admin.password Title hosted-grafana.admin.password
+secret-tool store --label=hosted-victorialogs.logs.password Title hosted-victorialogs.logs.password
+secret-tool store --label=proxmox-m900.root.password Title proxmox-m900.root.password
+```
+
+Check one is there without printing it:
+`secret-tool lookup Title hosted-grafana.admin.password >/dev/null && echo found`.
+
+The deploy key is added in the KeePassXC UI: attach the private key to the entry, then on
+its **SSH Agent** tab select that attachment. Check with `ssh-add -l` (`hosted-grafana-lxc`).
+
+The admin password is only used when Grafana's database is first created. To change it
+later, run `docker compose exec grafana grafana cli admin reset-admin-password '<new>'`
+on the box, then update the KeePassXC entry to match (the playbook's last check signs
+in with it).
 
 ## First build
 
-1. `cp ansible/secrets/env.sample ansible/secrets/.env`, set a real admin
-   password and copy in the VictoriaLogs login. Save the password, and the
-   deploy key, in Dashlane.
+1. Create the KeePassXC entries in [Secrets](#secrets): a real password for
+   `hosted-grafana.admin.password`, and the deploy key. The VictoriaLogs password
+   entry already exists (`../hosted-victorialogs`).
 2. `terraform -chdir=infra init`, then `infra/plan-m900.sh` and
    `infra/apply-m900.sh`: creates the LXC.
 3. Push this repo, then `./deploy.sh`: installs Docker and starts Grafana.

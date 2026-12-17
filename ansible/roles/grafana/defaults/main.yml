@@ -10,6 +10,9 @@ grafana_data_dir: /opt/hosted-grafana-data
 # The standalone deployment compose (committed in the repo).
 grafana_compose_file: docker-compose.yml
 
-# Source of the secret .env on the CONTROL machine: ansible/secrets/.env
-# (gitignored — copy env.sample there and fill it in).
-grafana_env_src: "{{ playbook_dir }}/secrets/.env"
+# Usernames written to the box's .env. The passwords come from KeePassXC via
+# ../deploy.sh: GRAFANA_ADMIN_PASSWORD (hosted-grafana.admin.password) and
+# VICTORIALOGS_PASSWORD (hosted-victorialogs.logs.password).
+grafana_admin_user: admin
+# The VictoriaLogs basic-auth user, for the data source.
+grafana_victorialogs_username: logs
