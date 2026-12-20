@@ -14,7 +14,7 @@ IaC for a self-hosted Grafana on the M900 Proxmox box: LXC 112
 ## Rules
 
 - **Never print secrets:** values from `secret-tool` (KeePassXC), the `.env` on
-  the box, `~/.config/homelab/secrets.env`, or any Terraform state.
+  the box, or any Terraform state.
 - **Keep the image and the plugin pinned** in `docker-compose.yml`; read the
   release notes before moving them.
 - **Keep it LAN only:** hosted-caddy's `grafana.gsej.co.uk` block answers 404 to
